@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ORDER_STATUS_LABEL, can, type OrderStatus } from '@shanye/shared/src/orderState';
+import { ORDER_STATUS, ORDER_STATUS_LABEL, can, type OrderStatus } from '@shanye/shared/src/orderState';
 
 import { api, ApiError, formatDate, money } from '../api/client';
 import { assetPreviewUrl } from '../api/assets';
@@ -111,14 +111,14 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
 
 function statusTone(status: string): 'muted' | 'brand' | 'ok' | 'warn' | 'danger' {
   switch (status) {
-    case 'PAID':
+    case ORDER_STATUS.PAID:
       return 'warn';
-    case 'SHIPPED':
+    case ORDER_STATUS.SHIPPED:
       return 'brand';
-    case 'COMPLETED':
+    case ORDER_STATUS.COMPLETED:
       return 'ok';
-    case 'REFUNDING':
-    case 'REFUNDED':
+    case ORDER_STATUS.REFUNDING:
+    case ORDER_STATUS.REFUNDED:
       return 'danger';
     default:
       return 'muted';

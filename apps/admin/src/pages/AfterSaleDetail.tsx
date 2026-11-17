@@ -65,15 +65,15 @@ const REFUND_STATUS_LABEL: Record<string, string> = {
 
 function statusTone(status: string): 'muted' | 'brand' | 'ok' | 'warn' | 'danger' {
   switch (status) {
-    case 'APPLIED':
-    case 'WAIT_SELLER_RECEIVE':
+    case AFTER_SALE_STATUS.APPLIED:
+    case AFTER_SALE_STATUS.WAIT_SELLER_RECEIVE:
       return 'warn';
-    case 'WAIT_BUYER_SHIP':
-    case 'REFUNDING':
+    case AFTER_SALE_STATUS.WAIT_BUYER_SHIP:
+    case AFTER_SALE_STATUS.REFUNDING:
       return 'brand';
-    case 'COMPLETED':
+    case AFTER_SALE_STATUS.COMPLETED:
       return 'ok';
-    case 'REJECTED':
+    case AFTER_SALE_STATUS.REJECTED:
       return 'danger';
     default:
       return 'muted';

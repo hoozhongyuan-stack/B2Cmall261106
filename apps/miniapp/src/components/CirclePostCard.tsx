@@ -1,27 +1,14 @@
 import { Image, Text, View } from '@tarojs/components';
 import Taro from '@tarojs/taro';
+import type { DeepRequired, Schema } from '@shanye/api-types';
 
 import { formatDate } from '../utils/format';
 import { imageSrc } from './common';
 
 import './CirclePostCard.css';
 
-export interface CirclePostItem {
-  id: string;
-  content: string;
-  images: string[];
-  author: { id: string; nickname: string | null; avatarKey: string | null };
-  category: { id: string; name: string };
-  topics: { id: string; name: string }[];
-  likeCount: number;
-  commentCount: number;
-  favoriteCount: number;
-  viewCount: number;
-  createdAt: string;
-  publishedAt: string | null;
-  pinned?: boolean;
-  featured?: boolean;
-}
+/** 圈子卡片数据由 openapi 生成，字段改名会在 typecheck 阶段暴露 */
+export type CirclePostItem = DeepRequired<Schema<'CircleFeedPost'>>;
 
 /** 圈子内容卡片：信息流、用户主页与我的收藏共用 */
 export function CirclePostCard({ post }: { post: CirclePostItem }) {

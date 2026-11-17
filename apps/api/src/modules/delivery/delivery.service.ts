@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { isDeliveryOverdue, nextStatus, type OrderStatus } from '@shanye/shared';
+import { ORDER_STATUS, isDeliveryOverdue, nextStatus, type OrderStatus } from '@shanye/shared';
 
 import { PrismaService } from '../../prisma/prisma.module';
 import type { AuthUser } from '../../common/auth.guards';
@@ -150,7 +150,7 @@ export class DeliveryService {
     if (detail.status !== 'PENDING') {
       throw new ConflictException('配送单当前状态不可接单');
     }
-    if (detail.order.status !== 'PAID') {
+    if (detail.order.status !== ORDER_STATUS.PAID) {
       throw new ConflictException('订单当前状态不可接单');
     }
 
@@ -199,7 +199,7 @@ export class DeliveryService {
     if (detail.status !== 'ACCEPTED') {
       throw new ConflictException('请先接单再送达');
     }
-    if (detail.order.status !== 'SHIPPED') {
+    if (detail.order.status !== ORDER_STATUS.SHIPPED) {
       throw new ConflictException('订单当前状态不可送达');
     }
 

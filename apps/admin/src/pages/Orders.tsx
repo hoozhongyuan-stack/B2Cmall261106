@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ORDER_STATUS_LABEL, can, type OrderStatus } from '@shanye/shared/src/orderState';
+import type { ApiData, DeepRequired } from '@shanye/api-types';
+import { ORDER_STATUS, ORDER_STATUS_LABEL, can, type OrderStatus } from '@shanye/shared/src/orderState';
 
 import { api, ApiError, formatDate, money } from '../api/client';
 import { can as canPermission } from '../auth';
@@ -21,44 +22,15 @@ import {
   type Column,
 } from '../components/ui';
 
-interface AddressSnapshot {
-  receiver?: string;
-  phone?: string;
-  region?: string;
-  detail?: string;
-}
-
-interface OrderRow {
-  id: string;
-  orderNo: string;
-  status: string;
-  orderType?: string;
-  pointsUsed?: number;
-  payableCents: number;
-  createdAt: string;
-  paidAt: string | null;
-  customer: { nickname: string | null; phone: string | null };
-  itemCount: number;
-  firstItemTitle: string;
-  address: AddressSnapshot;
-  fulfillmentType: 'EXPRESS' | 'DELIVERY' | 'PICKUP';
-  storeId: string | null;
-  storeName: string | null;
-}
+/** 列表响应与行类型由 openapi 生成，字段改名会在 typecheck 阶段暴露 */
+type OrderListResult = DeepRequired<ApiData<'/admin/orders', 'get'>>;
+type OrderRow = OrderListResult['items'][number];
 
 const FULFILLMENT_LABEL: Record<string, string> = {
   EXPRESS: '快递',
   DELIVERY: '同城配送',
   PICKUP: '到店自提',
 };
-
-interface OrderListResult {
-  tabs: { status: string; count: number }[];
-  items: OrderRow[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
 
 const STATUS_ORDER: OrderStatus[] = [
   'PENDING_PAYMENT',
@@ -72,14 +44,14 @@ const STATUS_ORDER: OrderStatus[] = [
 
 function statusTone(status: string): 'muted' | 'brand' | 'ok' | 'warn' | 'danger' {
   switch (status) {
-    case 'PAID':
+    case ORDER_STATUS.PAID:
       return 'warn';
-    case 'SHIPPED':
+    case ORDER_STATUS.SHIPPED:
       return 'brand';
-    case 'COMPLETED':
+    case ORDER_STATUS.COMPLETED:
       return 'ok';
-    case 'REFUNDING':
-    case 'REFUNDED':
+    case ORDER_STATUS.REFUNDING:
+    case ORDER_STATUS.REFUNDED:
       return 'danger';
     default:
       return 'muted';

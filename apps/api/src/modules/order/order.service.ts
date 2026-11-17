@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import {
   allocateLinePaidCents,
-  calculateDeliveryFee,
   calculateOrderAmount,
   can,
   checkDeliverySlot,
@@ -22,7 +21,6 @@ import { CouponService } from '../coupon/coupon.service';
 import { LoyaltyService } from '../member/loyalty.service';
 import {
   PromotionService,
-  type FullReductionMatch,
   type SeckillMatch,
 } from '../promotion/promotion.service';
 import {
@@ -31,6 +29,13 @@ import {
   type FulfillmentType,
 } from '../store/store-inventory.service';
 import { revertPointsExchange } from '../points-mall/points-order.util';
+import { toOrderDetail, toOrderListItem } from './order.mapper';
+import {
+  buildFreight,
+  deliveryFeeFor,
+  deliveryStoreView,
+  pickFullReduction,
+} from './order.pricing';
 
 export interface OrderLineInput {
   skuId: string;
@@ -85,13 +90,13 @@ export class OrderService {
       : 0;
 
     const candidates = await this.promotions.fullReductionCandidates(lines.lines);
-    const fullReduction = this.pickFullReduction(candidates, afterMemberNormalCents - couponCents);
+    const fullReduction = pickFullReduction(candidates, afterMemberNormalCents - couponCents);
 
     const exceptions = await this.prisma.shippingRegionException.findMany();
     const freight =
       pickup || delivery
         ? { freeThresholdCents: 0, flatCents: 0, isExceptionRegion: false }
-        : this.buildFreight(config, input.region, exceptions, freeShipping);
+        : buildFreight(config, input.region, exceptions, freeShipping);
     const baseAmount = calculateOrderAmount({
       items: lines.items,
       memberDiscountRate: rate,
@@ -102,7 +107,7 @@ export class OrderService {
       freight,
     });
     // 同城配送费按「会员折扣后商品金额」判断满额免配送，单独于通用运费计算
-    const deliveryFeeCents = delivery ? this.deliveryFeeFor(delivery.store, baseAmount) : 0;
+    const deliveryFeeCents = delivery ? deliveryFeeFor(delivery.store, baseAmount) : 0;
     const amount: OrderAmount = deliveryFeeCents
       ? {
           ...baseAmount,
@@ -135,7 +140,7 @@ export class OrderService {
             slot: delivery.slot,
             region: delivery.region,
             feeCents: deliveryFeeCents,
-            store: this.deliveryStoreView(delivery.store),
+            store: deliveryStoreView(delivery.store),
           }
         : null,
       freight: {
@@ -320,7 +325,7 @@ export class OrderService {
             seckill: Boolean(item.seckill),
           })),
         );
-        const fullReduction = this.pickFullReduction(
+        const fullReduction = pickFullReduction(
           candidates,
           afterMemberNormalCents - couponCents,
         );
@@ -342,11 +347,11 @@ export class OrderService {
           freight:
             pickup || delivery
               ? { freeThresholdCents: 0, flatCents: 0, isExceptionRegion: false }
-              : this.buildFreight(config, address!.region, exceptions, freeShipping),
+              : buildFreight(config, address!.region, exceptions, freeShipping),
         });
         // 同城配送费按「会员折扣后商品金额」判断满额免配送
         const deliveryFeeCents = delivery
-          ? this.deliveryFeeFor(delivery.store, baseAmount)
+          ? deliveryFeeFor(delivery.store, baseAmount)
           : 0;
         const amount: OrderAmount = deliveryFeeCents
           ? {
@@ -475,7 +480,7 @@ export class OrderService {
       include: { items: true },
       take: 50,
     });
-    return { items: orders.map((o) => this.toListItem(o)) };
+    return { items: orders.map((o) => toOrderListItem(o)) };
   }
 
   async view(orderId: string, userId?: string) {
@@ -501,81 +506,7 @@ export class OrderService {
     });
     if (!order) throw new NotFoundException('订单不存在');
 
-    return {
-      id: order.id,
-      orderNo: order.orderNo,
-      status: order.status,
-      orderType: order.orderType,
-      pointsUsed: order.pointsUsed,
-      fulfillmentType: order.fulfillmentType,
-      storeId: order.storeId,
-      storeName: order.store?.name ?? null,
-      store: order.store,
-      pickupCode: order.pickupCode,
-      pickupAt: order.pickupAt,
-      pickupCodeExpiresAt: order.pickupCodeExpiresAt,
-      deliverySlot: order.deliverySlot,
-      pickupVerifiedAt: order.pickupVerification?.verifiedAt ?? null,
-      pickupVerification: order.pickupVerification
-        ? {
-            method: order.pickupVerification.method,
-            verifiedBy: order.pickupVerification.verifiedBy,
-            verifiedAt: order.pickupVerification.verifiedAt,
-            note: order.pickupVerification.note,
-          }
-        : null,
-      payDeadlineAt: order.payDeadlineAt,
-      paidAt: order.paidAt,
-      shippedAt: order.shippedAt,
-      createdAt: order.createdAt,
-      remark: order.remark,
-      address: order.addressSnapshot,
-      amount: {
-        goodsCents: order.goodsCents,
-        memberDiscountCents: order.memberDiscountCents,
-        couponCents: order.couponCents,
-        fullReductionCents: order.fullReductionCents,
-        freightCents: order.freightCents,
-        payableCents: order.payableCents,
-        refundedCents: order.refundedCents,
-      },
-      items: order.items.map((i) => ({
-        id: i.id,
-        skuId: i.skuId,
-        title: i.title,
-        specText: i.specText,
-        imageKey: i.imageKey,
-        priceCents: i.priceCents,
-        quantity: i.quantity,
-        subtotalCents: i.subtotalCents,
-        pointsCost: i.pointsCost,
-        isSeckill: i.isSeckill,
-      })),
-      shipment: order.shipment
-        ? {
-            expressName: order.shipment.expressName,
-            expressCode: order.shipment.expressCode,
-            trackingNo: order.shipment.trackingNo,
-            shippedAt: order.shipment.shippedAt,
-          }
-        : null,
-      delivery: order.delivery
-        ? {
-            status: order.delivery.status,
-            courierName: order.delivery.courierName,
-            courierPhone: order.delivery.courierPhone,
-            acceptedAt: order.delivery.acceptedAt,
-            deliveredAt: order.delivery.deliveredAt,
-            remark: order.delivery.remark,
-          }
-        : null,
-      payments: order.payments.map((p) => ({
-        provider: p.provider,
-        status: p.status,
-        outTradeNo: p.outTradeNo,
-        paidAt: p.paidAt,
-      })),
-    };
+    return toOrderDetail(order);
   }
 
   /** 取消未支付订单：乐观锁 + 释放预占 */
@@ -748,37 +679,6 @@ export class OrderService {
 
   /* ---------------- 内部 ---------------- */
 
-  private toListItem(order: {
-    id: string;
-    orderNo: string;
-    status: string;
-    orderType: string;
-    pointsUsed: number;
-    payableCents: number;
-    createdAt: Date;
-    payDeadlineAt: Date;
-    items: { title: string; specText: string; imageKey: string | null; quantity: number; priceCents: number }[];
-  }) {
-    return {
-      id: order.id,
-      orderNo: order.orderNo,
-      status: order.status,
-      orderType: order.orderType,
-      pointsUsed: order.pointsUsed,
-      payableCents: order.payableCents,
-      createdAt: order.createdAt,
-      payDeadlineAt: order.payDeadlineAt,
-      itemCount: order.items.reduce((s, i) => s + i.quantity, 0),
-      items: order.items.slice(0, 3).map((i) => ({
-        title: i.title,
-        specText: i.specText,
-        imageKey: i.imageKey,
-        quantity: i.quantity,
-        priceCents: i.priceCents,
-      })),
-    };
-  }
-
   private async loadConfig() {
     const config = await this.prisma.shopConfig.findFirst();
     return {
@@ -786,19 +686,6 @@ export class OrderService {
       flatFreightCents: config?.flatFreightCents ?? 1000,
       payTimeoutMinutes: config?.payTimeoutMinutes ?? 15,
     };
-  }
-
-  /** 满减取最优：达门槛的活动里取优惠金额最大者，同额取先结束者 */
-  private pickFullReduction(
-    candidates: FullReductionMatch[],
-    normalAfterCouponCents: number,
-  ): FullReductionMatch | null {
-    const eligible = candidates
-      .filter((item) => normalAfterCouponCents >= item.thresholdCents)
-      .sort(
-        (a, b) => b.discountCents - a.discountCents || a.endAt.getTime() - b.endAt.getTime(),
-      );
-    return eligible[0] ?? null;
   }
 
   /**
@@ -934,54 +821,6 @@ export class OrderService {
         createdAt: { gte: start, lt: end },
       },
     });
-  }
-
-  /** 配送费按会员折扣后商品金额判断满额免配送；会员包邮不参与 */
-  private deliveryFeeFor(store: FulfillmentStore, amount: OrderAmount): number {
-    return calculateDeliveryFee({
-      goodsCents: amount.goodsCents - amount.memberDiscountCents,
-      fixedFeeCents: store.deliveryFeeCents,
-      freeThresholdCents: store.freeDeliveryThresholdCents,
-    });
-  }
-
-  private deliveryStoreView(store: FulfillmentStore) {
-    return {
-      id: store.id,
-      name: store.name,
-      phone: store.phone,
-      region: store.region,
-      address: store.address,
-      deliverySlots: (store.deliverySlots as string[] | null) ?? [],
-      deliveryCutoff: store.deliveryCutoff,
-      maxOrdersPerSlot: store.maxOrdersPerSlot,
-    };
-  }
-
-  private buildFreight(
-    config: { freeThresholdCents: number; flatFreightCents: number },
-    region: string | undefined,
-    exceptions: { regionName: string; freightCents: number }[],
-    freeShipping = false,
-  ) {
-    // 地区例外优先于满额包邮：例外区域名可能写成「新疆 / 西藏」，按片段匹配
-    const hit = region
-      ? exceptions.find((e) =>
-          e.regionName
-            .split('/')
-            .map((part) => part.trim())
-            .filter(Boolean)
-            .some((part) => region.includes(part)),
-        )
-      : undefined;
-
-    return {
-      freeThresholdCents: config.freeThresholdCents,
-      // 会员卡包邮：非例外地区运费为 0；例外地区仍按例外运费
-      flatCents: hit ? hit.freightCents : freeShipping ? 0 : config.flatFreightCents,
-      isExceptionRegion: Boolean(hit),
-      region,
-    };
   }
 
   private async loadCoupon(userId: string, claimId: string, afterMemberCents: number) {

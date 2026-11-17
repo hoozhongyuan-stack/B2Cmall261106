@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AFTER_SALE_STATUS,
   AFTER_SALE_STATUS_LABEL,
   type AfterSaleStatus,
 } from '@shanye/shared/src/orderState';
@@ -58,15 +59,15 @@ const TYPE_LABEL: Record<string, string> = {
 
 function statusTone(status: string): 'muted' | 'brand' | 'ok' | 'warn' | 'danger' {
   switch (status) {
-    case 'APPLIED':
-    case 'WAIT_SELLER_RECEIVE':
+    case AFTER_SALE_STATUS.APPLIED:
+    case AFTER_SALE_STATUS.WAIT_SELLER_RECEIVE:
       return 'warn';
-    case 'WAIT_BUYER_SHIP':
-    case 'REFUNDING':
+    case AFTER_SALE_STATUS.WAIT_BUYER_SHIP:
+    case AFTER_SALE_STATUS.REFUNDING:
       return 'brand';
-    case 'COMPLETED':
+    case AFTER_SALE_STATUS.COMPLETED:
       return 'ok';
-    case 'REJECTED':
+    case AFTER_SALE_STATUS.REJECTED:
       return 'danger';
     default:
       return 'muted';
@@ -245,8 +246,9 @@ export default function AfterSales() {
       title: '操作',
       width: '190px',
       render: (row) => {
-        const canModerate = row.status === 'APPLIED' && can('aftersale.audit');
-        const canReceive = row.status === 'WAIT_SELLER_RECEIVE' && can('aftersale.audit');
+        const canModerate = row.status === AFTER_SALE_STATUS.APPLIED && can('aftersale.audit');
+        const canReceive =
+          row.status === AFTER_SALE_STATUS.WAIT_SELLER_RECEIVE && can('aftersale.audit');
         return (
           <div
             className="row"

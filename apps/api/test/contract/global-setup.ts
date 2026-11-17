@@ -49,7 +49,12 @@ function runSync(command: string, args: string[], cwd: string, env: NodeJS.Proce
 
 /** 独立测试库每次从空库重建，保证契约测试可重复 */
 function prepareTestDatabase(root: string, env: NodeJS.ProcessEnv): void {
-  if (!env.TEST_DATABASE_URL) return;
+  // 没有独立测试库时直接失败：后续 migrate reset 会清空 DATABASE_URL 指向的库
+  if (!env.TEST_DATABASE_URL) {
+    throw new Error(
+      '缺少 TEST_DATABASE_URL：契约测试会执行 migrate reset，请在环境变量或 apps/api/.env 中配置独立测试库',
+    );
+  }
   const apiDir = join(root, 'apps/api');
   // --skip-seed：Prisma 的 reset 默认会自动跑种子，这里改为显式执行一次，避免重复灌数据
   runSync(

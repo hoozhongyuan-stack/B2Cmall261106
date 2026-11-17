@@ -11041,7 +11041,10 @@ export interface components {
             itemCount?: number;
             firstItemTitle?: string;
             address?: {
-                [key: string]: unknown;
+                receiver?: string;
+                phone?: string;
+                region?: string;
+                detail?: string;
             };
             /** @enum {string} */
             fulfillmentType?: "EXPRESS" | "DELIVERY" | "PICKUP";
@@ -11370,6 +11373,7 @@ export interface components {
         AdminProduct: {
             id?: string;
             title?: string;
+            subtitle?: string | null;
             /** @enum {string} */
             status?: "ON_SALE" | "OFF_SHELF" | "SOLD_OUT";
             /** @enum {string} */

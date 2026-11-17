@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import type { ApiData, DeepRequired } from '@shanye/api-types';
 
 import { api, ApiError, money } from '../api/client';
 import { assetPreviewUrl } from '../api/assets';
@@ -20,26 +21,14 @@ import {
 } from '../components/ui';
 import { useListQuery } from '../hooks/useListQuery';
 
-interface ProductRow {
-  id: string;
-  title: string;
-  subtitle?: string | null;
-  status: string;
-  categoryName: string;
-  mainImageKey: string | null;
-  priceMinCents: number;
-  priceMaxCents: number;
-  soldCount: number;
-  stock: number;
-  skuCount: number;
-  createdAt: string;
-}
-
 interface CategoryNode {
   id: string;
   name: string;
   children?: CategoryNode[];
 }
+
+/** 商品行类型由 openapi 生成，字段改名会在 typecheck 阶段暴露 */
+type ProductRow = DeepRequired<ApiData<'/admin/products', 'get'>>['items'][number];
 
 const STATUS_LABEL: Record<string, string> = {
   ON_SALE: '在售',

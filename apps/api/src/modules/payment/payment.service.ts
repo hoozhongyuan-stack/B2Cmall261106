@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
+import { ORDER_STATUS } from '@shanye/shared';
 
 import { PrismaService } from '../../prisma/prisma.module';
 import { OrderService } from '../order/order.service';
@@ -36,7 +37,7 @@ export class PaymentService {
       include: { payments: true },
     });
     if (!order) throw new NotFoundException('订单不存在');
-    if (order.status !== 'PENDING_PAYMENT') {
+    if (order.status !== ORDER_STATUS.PENDING_PAYMENT) {
       throw new ConflictException('当前订单状态不可支付');
     }
     if (order.payDeadlineAt < new Date()) {

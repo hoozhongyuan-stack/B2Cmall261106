@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { nextStatus } from '@shanye/shared';
+import { ORDER_STATUS, nextStatus } from '@shanye/shared';
 
 import { PrismaService, isUniqueViolation } from '../../prisma/prisma.module';
 import type { AuthUser } from '../../common/auth.guards';
@@ -204,7 +204,7 @@ export class PickupService {
         verification: order.pickupVerification,
       };
     }
-    if (order.status !== 'PAID') {
+    if (order.status !== ORDER_STATUS.PAID) {
       throw new BadRequestException('订单当前状态不可核销');
     }
     if (order.pickupCodeExpiresAt && order.pickupCodeExpiresAt < new Date()) {

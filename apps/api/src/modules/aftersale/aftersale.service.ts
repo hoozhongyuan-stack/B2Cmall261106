@@ -10,6 +10,7 @@ import {
   isBeforeShipment,
   nextAfterSaleStatus,
   nextStatus,
+  ORDER_STATUS,
   type AfterSaleAction,
   type AfterSaleStatus,
   type OrderStatus,
@@ -582,7 +583,7 @@ export class AfterSaleService {
     record: { orderId: string; previousOrderStatus: OrderStatus | null },
   ): Promise<void> {
     const order = await tx.order.findUnique({ where: { id: record.orderId } });
-    if (!order || order.status !== 'REFUNDING') return;
+    if (!order || order.status !== ORDER_STATUS.REFUNDING) return;
 
     const previous = (record.previousOrderStatus ?? 'PAID') as OrderStatus;
     await tx.order.updateMany({

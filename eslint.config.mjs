@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/node_modules/**',
       'docs/**',
       'coverage/**',
+      'playwright-report/**',
+      'test-results/**',
       '**/prisma/migrations/**',
     ],
   },
@@ -32,8 +34,18 @@ export default tseslint.config(
         },
         {
           selector:
-            "BinaryExpression[operator='==='] > Literal[value=/^(PENDING_PAYMENT|PAID|SHIPPED|COMPLETED|REFUNDING|REFUNDED|CLOSED)$/]",
+            "BinaryExpression[operator=/^(===|!==)$/] > Literal[value=/^(PENDING_PAYMENT|PAID|SHIPPED|COMPLETED|REFUNDING|REFUNDED|CLOSED|APPLIED|REJECTED|WAIT_BUYER_SHIP|WAIT_SELLER_RECEIVE)$/]",
           message: '状态判断请使用 packages/shared 的状态机，不要手写比较。',
+        },
+        {
+          selector:
+            "SwitchCase > Literal[value=/^(PENDING_PAYMENT|PAID|SHIPPED|COMPLETED|REFUNDING|REFUNDED|CLOSED|APPLIED|REJECTED|WAIT_BUYER_SHIP|WAIT_SELLER_RECEIVE)$/]",
+          message: '状态分支请使用 packages/shared 的状态机，不要手写 switch。',
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='includes'] > Literal[value=/^(PENDING_PAYMENT|PAID|SHIPPED|COMPLETED|REFUNDING|REFUNDED|CLOSED|APPLIED|REJECTED|WAIT_BUYER_SHIP|WAIT_SELLER_RECEIVE)$/]",
+          message: '状态集合判断请引用 packages/shared 的枚举，不要手写字面量。',
         },
         {
           selector: "CallExpression[callee.property.name=/^\\$(queryRaw|executeRaw)$/]",
@@ -71,6 +83,54 @@ export default tseslint.config(
     rules: {
       'no-restricted-syntax': 'off',
       'no-restricted-imports': 'off',
+    },
+  },
+  {
+    // 跨层引用：前端不得引用服务端，服务端不得引用前端
+    files: ['apps/admin/**/*.{ts,tsx}', 'apps/miniapp/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@prisma/client'],
+              message: '仅 repository / prisma 层可直接使用 Prisma。',
+            },
+            {
+              group: ['**/apps/api/**', '**/api/src/**'],
+              message: '前端不得引用服务端代码，请通过 HTTP 接口。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/api/**/*.ts'],
+    // Prisma 层与测试夹具可以直接使用 Prisma / 状态字面量
+    ignores: ['apps/api/test/**', 'apps/api/src/prisma/**', 'apps/api/prisma/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@prisma/client'],
+              message: '仅 repository / prisma 层可直接使用 Prisma。',
+            },
+            {
+              group: [
+                '**/apps/admin/**',
+                '**/admin/src/**',
+                '**/apps/miniapp/**',
+                '**/miniapp/src/**',
+              ],
+              message: '服务端不得引用前端代码。',
+            },
+          ],
+        },
+      ],
     },
   },
   {

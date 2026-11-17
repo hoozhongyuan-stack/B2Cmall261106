@@ -8,6 +8,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { ORDER_STATUS } from '@shanye/shared';
 
 import { PrismaService } from '../../prisma/prisma.module';
 import { IntegrationService } from '../integration/integration.service';
@@ -192,7 +193,7 @@ export class NotificationService implements OnModuleInit, OnModuleDestroy {
     if (
       !order ||
       order.fulfillmentType !== 'PICKUP' ||
-      order.status !== 'PAID' ||
+      order.status !== ORDER_STATUS.PAID ||
       !order.pickupCodeExpiresAt
     ) {
       return;

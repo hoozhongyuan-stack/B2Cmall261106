@@ -1749,7 +1749,7 @@ button:focus-visible,
   border: 1px solid var(--line);
   border-radius: 22px;
   overflow: hidden;
-  background: #f6f4ef;
+  background: var(--surface-2);
   box-shadow: 0 16px 36px rgba(30, 24, 16, 0.12);
 }
 
@@ -2074,7 +2074,7 @@ button:focus-visible,
 .points-rules-readonly {
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: var(--warn-soft, #fdf3e2);
+  background: var(--warn-soft);
   color: var(--ink-2);
   font-size: 13px;
 }

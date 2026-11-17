@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ApiData, DeepRequired } from '@shanye/api-types';
 
 import { api, ApiError, formatDate } from '../api/client';
 import { assetPreviewUrl } from '../api/assets';
@@ -19,35 +20,9 @@ import {
   type Column,
 } from '../components/ui';
 
-interface PostRow {
-  id: string;
-  content: string;
-  images: string[];
-  status: string;
-  auditNote: string | null;
-  pinned: boolean;
-  featured: boolean;
-  likeCount: number;
-  commentCount: number;
-  favoriteCount: number;
-  viewCount: number;
-  productCount: number;
-  rewardedAt: string | null;
-  createdAt: string;
-  publishedAt: string | null;
-  auditedAt: string | null;
-  author: { id: string; nickname: string | null; avatarKey: string | null };
-  category: { id: string; name: string };
-  topics: { id: string; name: string }[];
-}
-
-interface PostResult {
-  total: number;
-  page: number;
-  pageSize: number;
-  counts: Record<string, number>;
-  items: PostRow[];
-}
+/** 圈子内容列表由 openapi 生成，字段改名会在 typecheck 阶段暴露 */
+type PostResult = DeepRequired<ApiData<'/admin/circle/posts', 'get'>>;
+type PostRow = PostResult['items'][number];
 
 const STATUS_TABS = [
   { value: '', label: '全部' },
@@ -65,6 +40,9 @@ const STATUS_META: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger
 };
 
 const PAGE_SIZE = 20;
+
+/** 圈子审核状态与订单/售后状态无关，shared 暂无对应枚举，先在此收敛（见 tasks.md T6 遗留项） */
+const POST_STATUS_REJECTED = 'REJECTED';
 
 function errorText(err: unknown): string {
   return err instanceof ApiError ? err.message : '操作失败';
@@ -288,7 +266,7 @@ export default function CirclePosts() {
               通过
             </Button>
           )}
-          {canAudit && row.status !== 'REJECTED' && (
+          {canAudit && row.status !== POST_STATUS_REJECTED && (
             <Button
               size="sm"
               variant="ghost"
@@ -395,7 +373,7 @@ export default function CirclePosts() {
                   通过并发布
                 </Button>
               )}
-              {canAudit && preview.status !== 'REJECTED' && (
+              {canAudit && preview.status !== POST_STATUS_REJECTED && (
                 <Button
                   variant="plain"
                   onClick={() => {

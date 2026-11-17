@@ -5510,7 +5510,13 @@ components:
             phone: { type: string, nullable: true }
         itemCount: { type: integer }
         firstItemTitle: { type: string }
-        address: { type: object, additionalProperties: true }
+        address:
+          type: object
+          properties:
+            receiver: { type: string }
+            phone: { type: string }
+            region: { type: string }
+            detail: { type: string }
         fulfillmentType: { type: string, enum: [EXPRESS, DELIVERY, PICKUP] }
         storeId: { type: string, nullable: true }
         storeName: { type: string, nullable: true }
@@ -5867,6 +5873,7 @@ components:
       properties:
         id: { type: string }
         title: { type: string }
+        subtitle: { type: string, nullable: true }
         status: { type: string, enum: [ON_SALE, OFF_SHELF, SOLD_OUT] }
         channel: { type: string, enum: [NORMAL, POINTS] }
         categoryName: { type: string }

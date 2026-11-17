@@ -15,6 +15,7 @@
     "db:demo-reset": "pnpm --filter @shanye/api db:demo-reset",
     "db:backup": "bash scripts/backup-db.sh",
     "deploy:remote": "bash scripts/deploy-remote.sh",
+    "deploy:staging": "DEPLOY_ENV=staging DEPLOY_HOST=aition-staging DEPLOY_DIR=/opt/shanye-staging DEPLOY_API_BASE=https://staging.car.aition.art/api DEPLOY_SERVICE=shanye-api-staging DEPLOY_PORT=3102 bash scripts/deploy-remote.sh",
     "prepare:types": "pnpm --filter @shanye/shared build && pnpm --filter @shanye/api exec prisma generate && pnpm codegen:api",
     "verify": "pnpm prepare:types && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build:api && pnpm test:contract && pnpm build:web"
   },

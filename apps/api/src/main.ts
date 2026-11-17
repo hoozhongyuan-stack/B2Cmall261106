@@ -50,7 +50,17 @@ async function bootstrap(): Promise<void> {
     dotfiles: 'deny',
   });
 
-  assertProductionSecrets(app.get(ConfigService));
+  const appConfig = app.get(ConfigService);
+  assertProductionSecrets(appConfig);
+  const isProduction = appConfig.get<string>('NODE_ENV') === 'production';
+
+  const corsOrigins = (appConfig.get<string>('CORS_ORIGINS') ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (isProduction && !corsOrigins.length) {
+    Logger.warn('未配置 CORS_ORIGINS，生产环境将拒绝所有跨域请求', 'Bootstrap');
+  }
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     req.requestId = (req.headers['x-request-id'] as string | undefined) ?? randomUUID();
@@ -68,7 +78,17 @@ async function bootstrap(): Promise<void> {
     next();
   });
 
-  app.enableCors({ origin: true, credentials: true });
+  app.enableCors({
+    origin: isProduction
+      ? (origin, callback) => {
+          // 无 Origin：服务端调用 / 健康检查；其余必须命中白名单
+          if (!origin || corsOrigins.includes(origin)) return callback(null, true);
+          // 不抛错（避免 500），仅不下发 CORS 头，由浏览器拦截
+          callback(null, false);
+        }
+      : true,
+    credentials: true,
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -79,18 +99,27 @@ async function bootstrap(): Promise<void> {
   app.useGlobalInterceptors(new ResponseInterceptor());
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  const config = new DocumentBuilder()
-    .setTitle('山野商城 API')
-    .setDescription('B2C 商城接口；金额一律整数分')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  // 生产默认关闭 Swagger；内网确有需要时用 SWAGGER_ENABLED=true 显式打开
+  const swaggerEnabled = !isProduction || appConfig.get<string>('SWAGGER_ENABLED') === 'true';
+  if (swaggerEnabled) {
+    const config = new DocumentBuilder()
+      .setTitle('山野商城 API')
+      .setDescription('B2C 商城接口；金额一律整数分')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  } else {
+    Logger.log('生产环境已关闭 Swagger（/api/docs）', 'Bootstrap');
+  }
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, '127.0.0.1');
-  Logger.log(`API 已启动：http://127.0.0.1:${port}/api/docs`, 'Bootstrap');
+  Logger.log(
+    `API 已启动：http://127.0.0.1:${port}${swaggerEnabled ? '/api/docs' : ''}`,
+    'Bootstrap',
+  );
 }
 
 bootstrap().catch((err) => {

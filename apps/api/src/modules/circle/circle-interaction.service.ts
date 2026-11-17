@@ -9,6 +9,11 @@ import {
 import { PrismaService, type TxClient } from '../../prisma/prisma.module';
 import { CircleContentSecurityService } from './circle-content-security.service';
 import { CircleService } from './circle.service';
+import {
+  circleMediaKeys,
+  toCircleCommentView,
+  toCirclePostView,
+} from './circle.mapper';
 
 const MAX_CONTENT_EXCERPT = 120;
 const MAX_COMMENTS = 20;
@@ -106,7 +111,7 @@ export class CircleInteractionService {
     const [liked, favorited] = await this.flags(userId, ids);
     return {
       topics,
-      items: rows.map((post) => this.postView(post, liked.has(post.id), favorited.has(post.id))),
+      items: rows.map((post) => toCirclePostView(post, liked.has(post.id), favorited.has(post.id))),
       nextCursor: rows.length === take ? rows[rows.length - 1].id : null,
     };
   }
@@ -144,7 +149,7 @@ export class CircleInteractionService {
 
     const [liked, favorited, following] = await this.flags(userId, [id], post.userId);
     return {
-      ...this.postView(post, liked.has(id), favorited.has(id), following),
+      ...toCirclePostView(post, liked.has(id), favorited.has(id), following),
       status: post.status,
       viewerId: userId ?? null,
       isOwner: post.userId === userId,
@@ -294,8 +299,10 @@ export class CircleInteractionService {
     return {
       total: post.commentCount,
       items: roots.map((root) => ({
-        ...this.commentView(root),
-        replies: replies.filter((reply) => reply.parentId === root.id).map(this.commentView),
+        ...toCircleCommentView(root),
+        replies: replies
+          .filter((reply) => reply.parentId === root.id)
+          .map((reply) => toCircleCommentView(reply)),
       })),
     };
   }
@@ -376,7 +383,7 @@ export class CircleInteractionService {
         commentId: comment.id,
       });
 
-      return this.commentView(comment);
+      return toCircleCommentView(comment);
     });
   }
 
@@ -471,7 +478,7 @@ export class CircleInteractionService {
       take: 30,
       include: this.postInclude(),
     });
-    return { items: rows.map((post) => this.postView(post, false, false)) };
+    return { items: rows.map((post) => toCirclePostView(post, false, false)) };
   }
 
   /* ---------------- 我的收藏 / 点赞 ---------------- */
@@ -512,7 +519,7 @@ export class CircleInteractionService {
       items: ids
         .map((id) => map.get(id))
         .filter((post): post is NonNullable<typeof post> => Boolean(post))
-        .map((post) => this.postView(post, liked.has(post.id), favorited.has(post.id))),
+        .map((post) => toCirclePostView(post, liked.has(post.id), favorited.has(post.id))),
     };
   }
 
@@ -604,7 +611,7 @@ export class CircleInteractionService {
             ? {
                 id: post.id,
                 excerpt: (post.content ?? '').slice(0, MAX_CONTENT_EXCERPT),
-                image: this.mediaKeys(post.mediaJson)[0] ?? null,
+                image: circleMediaKeys(post.mediaJson)[0] ?? null,
               }
             : null,
         };
@@ -708,7 +715,7 @@ export class CircleInteractionService {
                   content: post.content,
                   status: post.status,
                   author: post.user,
-                  image: this.mediaKeys(post.mediaJson)[0] ?? null,
+                  image: circleMediaKeys(post.mediaJson)[0] ?? null,
                 }
               : row.targetType === 'COMMENT' && comment
                 ? {
@@ -900,7 +907,7 @@ export class CircleInteractionService {
         post: {
           id: row.post.id,
           excerpt: (row.post.content ?? '').slice(0, MAX_CONTENT_EXCERPT),
-          image: this.mediaKeys(row.post.mediaJson)[0] ?? null,
+          image: circleMediaKeys(row.post.mediaJson)[0] ?? null,
         },
       })),
     };
@@ -987,7 +994,7 @@ export class CircleInteractionService {
     const [liked, favorited] = await this.flags(userId, ids);
     return {
       items: rows.map((post) =>
-        this.postView(post, liked.has(post.id), favorited.has(post.id)),
+        toCirclePostView(post, liked.has(post.id), favorited.has(post.id)),
       ),
       nextCursor: rows.length === query.pageSize ? rows[rows.length - 1].id : null,
     };
@@ -999,77 +1006,6 @@ export class CircleInteractionService {
       category: { select: { id: true, name: true } },
       topics: { include: { topic: { select: { id: true, name: true } } } },
     } as const;
-  }
-
-  private postView(
-    post: {
-      id: string;
-      content: string;
-      mediaJson: unknown;
-      pinned: boolean;
-      featured: boolean;
-      likeCount: number;
-      commentCount: number;
-      favoriteCount: number;
-      viewCount: number;
-      publishedAt: Date | null;
-      createdAt: Date;
-      user: { id: string; nickname: string | null; avatarKey: string | null };
-      category: { id: string; name: string };
-      topics: { topic: { id: string; name: string } }[];
-      products?: {
-        product: {
-          id: string;
-          title: string;
-          mainImageKey: string | null;
-          priceMinCents: number;
-          status: string;
-        };
-      }[];
-    },
-    liked: boolean,
-    favorited: boolean,
-    followingAuthor = false,
-  ) {
-    return {
-      id: post.id,
-      content: post.content,
-      images: this.mediaKeys(post.mediaJson),
-      pinned: post.pinned,
-      featured: post.featured,
-      likeCount: post.likeCount,
-      commentCount: post.commentCount,
-      favoriteCount: post.favoriteCount,
-      viewCount: post.viewCount,
-      createdAt: post.createdAt,
-      publishedAt: post.publishedAt,
-      author: post.user,
-      category: post.category,
-      topics: post.topics.map((item) => item.topic),
-      products: (post.products ?? [])
-        .map((item) => item.product)
-        .filter((product) => product.status === 'ON_SALE'),
-      liked,
-      favorited,
-      followingAuthor,
-    };
-  }
-
-  private commentView(row: {
-    id: string;
-    parentId: string | null;
-    content: string;
-    createdAt: Date;
-    userId: string;
-    user: { id: string; nickname: string | null; avatarKey: string | null };
-  }) {
-    return {
-      id: row.id,
-      parentId: row.parentId,
-      content: row.content,
-      createdAt: row.createdAt,
-      author: row.user,
-    };
   }
 
   private async flags(userId: string | undefined, postIds: string[], authorId?: string) {
@@ -1176,12 +1112,5 @@ export class CircleInteractionService {
         data: { commentCount: { decrement: 1 } },
       });
     }
-  }
-
-  private mediaKeys(mediaJson: unknown): string[] {
-    if (!Array.isArray(mediaJson)) return [];
-    return mediaJson
-      .map((item) => (item as { key?: string } | null)?.key)
-      .filter((key): key is string => Boolean(key));
   }
 }

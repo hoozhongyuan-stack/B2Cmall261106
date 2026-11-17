@@ -1,6 +1,7 @@
 import { Text, View } from '@tarojs/components';
 import Taro, { useDidShow, usePullDownRefresh, useReachBottom, useRouter } from '@tarojs/taro';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ApiData, DeepRequired, Schema } from '@shanye/api-types';
 
 import { api, getToken, showError } from '../../api/client';
 import { AppTabBar } from '../../components/AppTabBar';
@@ -9,22 +10,11 @@ import { Empty, Loading } from '../../components/common';
 
 import './index.css';
 
-interface Category {
-  id: string;
-  name: string;
-}
+type Category = DeepRequired<Schema<'CircleCategory'>>;
+type Topic = DeepRequired<Schema<'CircleTopic'>>;
 
-interface Topic {
-  id: string;
-  name: string;
-  postCount: number;
-}
-
-interface FeedResult {
-  items: CirclePostItem[];
-  nextCursor: string | null;
-  needLogin?: boolean;
-}
+/** 信息流响应由 openapi 生成，字段改名会在 typecheck 阶段暴露 */
+type FeedResult = DeepRequired<ApiData<'/circle/posts', 'get'>>;
 
 type Tab = 'recommend' | 'latest' | 'follow';
 

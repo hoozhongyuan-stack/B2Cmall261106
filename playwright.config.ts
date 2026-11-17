@@ -19,8 +19,16 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  // 直接复用本机 / CI 自带的 Chrome，省去 180MB Chromium 下载
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  // 本地复用已安装的 Chrome；CI 使用 playwright install 下载的 Chromium
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(process.env.CI ? {} : { channel: 'chrome' as const }),
+      },
+    },
+  ],
   webServer: [
     {
       command: 'pnpm --filter @shanye/api build && pnpm --filter @shanye/api start',
